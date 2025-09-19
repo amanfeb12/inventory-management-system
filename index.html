@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Inventory Management System</title>
+
+  <!-- Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      font-family: 'Segoe UI', sans-serif;
+      min-height: 100vh;
+      scroll-behavior: smooth;
+      background: #f9fafb;
+      color: #111827;
+      transition: background 0.3s, color 0.3s;
+    }
+    body.dark {
+      background: #1f2937;
+      color: #e5e7eb;
+    }
+    body.dark .container, 
+    body.dark .form-group input,
+    body.dark .form-group select {
+      background-color: #2d3748 !important;
+      color: #f3f4f6 !important;
+      border-color: #4a5568;
+    }
+    body.dark .form-group label,
+    body.dark .container h1 {
+      color: #fff !important;
+    }
+    body.dark input::placeholder {
+      color: #cbd5e0;
+    }
+    .hidden { display: none !important; }
+
+    /* Generic Toast - bottom center, auto hide 2.5s */
+    #genericToast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #6366f1;
+      color: white;
+      padding: 10px 20px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      display: none;
+      transition: opacity 0.4s ease;
+      z-index: 999;
+      font-weight: 600;
+      font-size: 15px;
+      user-select: none;
+    }
+
+    /* Expiry Toast - top center, dismissible, 15s duration */
+    #expiryToast {
+      position: fixed;
+      top: 35px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #fffbe6;
+      color: #744400;
+      padding: 20px 32px 20px 20px;
+      border-radius: 14px;
+      box-shadow: 0 6px 22px rgba(97,90,69,0.22);
+      display: none;
+      z-index: 1200;
+      font-size: 17px;
+      min-width: 310px;
+      max-width: 98vw;
+      border: 2px solid #ffe066;
+      transition: opacity 0.4s ease;
+      white-space: pre-line;
+      font-weight: 500;
+      line-height: 1.6;
+    }
+    #expiryToast .close-btn {
+      position: absolute;
+      right: 16px;
+      top: 13px;
+      font-size: 22px;
+      color: #744400;
+      cursor: pointer;
+      font-weight: bold;
+      background: none;
+      border: none;
+      outline: none;
+      padding: 0;
+      z-index: 1300;
+      opacity: 0.75;
+      transition: opacity 0.2s;
+    }
+    #expiryToast .close-btn:hover { opacity: 1; color: #d9480f; }
+
+    body.dark #expiryToast {
+      background: #2b2620;
+      color: #ffe066;
+      border-color: #ffae00;
+      box-shadow: 0 6px 22px rgba(255,191,0,0.12);
+    }
+    body.dark #expiryToast .close-btn {
+      color: #ffe066;
+    }
+    body.dark #expiryToast .close-btn:hover {
+      color: #ffc078;
+    }
+
+    /* Common styles */
+    .centered {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+      background: linear-gradient(135deg, #6c63ff, #8f94fb, #4fd1c5, #6ce1e3, #c6f6ff);
+      background-size: 600% 600%;
+      animation: gradientScroll 12s ease infinite;
+      position: relative;
+    }
+    @keyframes gradientScroll {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .floating-icons {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .floating-icons i {
+      position: absolute;
+      font-size: 80px !important;
+      color: rgba(255, 255, 255, 0.25);
+      animation: floatBigIcons 25s linear infinite;
+    }
+    @keyframes floatBigIcons {
+      from { transform: translateY(100vh); }
+      to { transform: translateY(-200px); }
+    }
+    .login-container {
+      background: rgba(255,255,255,0.95);
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+      text-align: center;
+      max-width: 400px;
+      width: 90%;
+      z-index: 1;
+    }
+    .login-container h1 {
+      font-size: 26px;
+      color: #4e54c8;
+    }
+    .login-container .subtitle {
+      font-size: 15px;
+      color: #555;
+      margin-bottom: 20px;
+    }
+    .form-horizontal {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+    .form-group {
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+    }
+    input, select {
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      width: 100%;
+      font-size: 14px;
+      background-color: white;
+      color: #111827;
+      transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+    }
+    input:focus, select:focus {
+      border-color: #6c63ff;
+      box-shadow: 0 0 5px rgba(108, 99, 255, 0.5);
+      outline: none;
+    }
+    button {
+      background: linear-gradient(to right, #4e54c8, #8f94fb);
+      color: white;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 15px;
+      transition: all 0.3s ease;
+    }
+    button:hover {
+      background: #6c63ff;
+      transform: scale(1.03);
+    }
+    .theme-switch {
+      position: fixed;
+      top: 15px;
+      right: 30px;
+      z-index: 10;
+    }
+    .slider {
+      width: 50px;
+      height: 24px;
+      background: #ccc;
+      border-radius: 50px;
+      position: relative;
+      display: inline-block;
+      cursor: pointer;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      left: 2px;
+      top: 2px;
+      background: white;
+      border-radius: 50%;
+      transition: transform 0.3s;
+    }
+    .theme-switch input {
+      display: none;
+    }
+    .theme-switch input:checked + .slider {
+      background-color: #6366f1;
+    }
+    .theme-switch input:checked + .slider::before {
+      transform: translateX(26px);
+    }
+    .theme-label {
+      position: fixed;
+      top: 16px;
+      right: 90px;
+      font-size: 14px;
+      color: #333;
+      z-index: 10;
+      user-select: none;
+    }
+    body.dark .theme-label {
+      color: #f9fafb;
+    }
+    .landing-background {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #6c63ff, #8f94fb);
+      color: white;
+      padding: 40px;
+      text-align: center;
+      position: relative;
+    }
+    .landing-background .container {
+      background: rgba(255, 255, 255, 0.9);
+      padding: 30px;
+      border-radius: 15px;
+      color: #111;
+      max-width: 500px;
+      margin: auto;
+      text-align: center;
+      z-index: 1;
+    }
+    .dashboard-background {
+      padding: 30px 10px;
+      min-height: 100vh;
+      position: relative;
+      background-color: #f0f4ff;
+      transition: background 0.3s;
+    }
+    body.dark .dashboard-background {
+      background-color: #1f2937;
+    }
+    .background-icons i {
+      position: absolute;
+      font-size: 80px !important;
+      animation: floatIcons 20s linear infinite;
+      color: rgba(0, 0, 0, 0.20);
+    }
+    body.dark .background-icons i {
+      color: rgba(255, 255, 255, 0.22);
+    }
+    @keyframes floatIcons {
+      from { transform: translateY(100vh); }
+      to { transform: translateY(-200px); }
+    }
+    .container {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.07);
+      position: relative;
+      z-index: 1;
+      transition: background-color 0.3s, border-color 0.3s;
+    }
+    .search-bar {
+      margin-top: 20px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+    .search-bar input {
+      flex: 1;
+      min-width: 250px;
+    }
+    .table-wrapper {
+      overflow-x: auto;
+      margin-top: 20px;
+      max-width: 100%;
+    }
+    table {
+      width: 100%;
+      min-width: 1100px;
+      border-collapse: collapse;
+      background-color: white;
+    }
+    body.dark table {
+      background-color: #1f2937;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 10px;
+      text-align: center;
+      font-size: 14px;
+    }
+    body.dark th, body.dark td {
+      border-color: #4a5568;
+      color: #e5e7eb;
+    }
+    th {
+      background: #6366f1;
+      color: white;
+    }
+    .actions i {
+      cursor: pointer;
+      margin: 0 6px;
+    }
+    .table-wrapper::-webkit-scrollbar {
+      height: 8px;
+    }
+    .table-wrapper::-webkit-scrollbar-thumb {
+      background: #999;
+      border-radius: 4px;
+    }
+    /* Notification row highlights, light and dark */
+    .expire-soon-row   { background-color: #ffe86a !important; color: #4b3405 !important; }
+    .expired-row       { background-color: #ff4957 !important; color: #fff !important; }
+    .unsold-warning-row{ background-color: #8fdaff !important; color: #193046 !important; }
+    body.dark .expire-soon-row   { background-color: #876900 !important; color: #fffbe6 !important; }
+    body.dark .expired-row       { background-color: #a41319 !important; color: #fff !important; }
+    body.dark .unsold-warning-row{ background-color: #277da1 !important; color: #f1f8fb !important; }
+  </style>
+</head>
+<body>
+
+<!-- Generic Toast for regular notifications -->
+<div id="genericToast"></div>
+
+<!-- Expiry Toast for expiry alerts -->
+<div id="expiryToast">
+  <button class="close-btn" onclick="hideExpiryToast()" aria-label="Close expiry alert">&times;</button>
+  <div id="expiryToastText"></div>
+</div>
+
+<!-- LOGIN PAGE -->
+<div id="loginPage" class="centered">
+  <div class="login-container">
+    <h1>🧾 Inventory Portal</h1>
+    <p class="subtitle">Please login to continue</p>
+    <form id="loginForm" class="form-horizontal">
+      <div class="form-group"><label>Username or Email:</label><input type="text" id="loginUsername" required></div>
+      <div class="form-group"><label>Password:</label><input type="password" id="loginPassword" required></div>
+      <button type="submit">🔐 Login</button>
+      <div id="loginError" style="color:red; min-height:20px;"></div>
+    </form>
+    <p>Don't have an account? <a href="#" onclick="showPage('registerPage')">Register</a></p>
+  </div>
+  <div class="floating-icons">
+    <i class="fas fa-box" style="left:10%; animation-delay: 0s;"></i>
+    <i class="fas fa-cube" style="left:30%; animation-delay: 4s;"></i>
+    <i class="fas fa-truck" style="left:50%; animation-delay: 8s;"></i>
+    <i class="fas fa-barcode" style="left:70%; animation-delay: 2s;"></i>
+    <i class="fas fa-warehouse" style="left:90%; animation-delay: 6s;"></i>
+  </div>
+</div>
+
+<!-- REGISTER PAGE -->
+<div id="registerPage" class="centered hidden">
+  <div class="login-container">
+    <h1>📝 Register</h1>
+    <p class="subtitle">Create your account</p>
+    <form id="registerForm" class="form-horizontal">
+      <div class="form-group"><label>Username:</label><input type="text" id="registerUsername" required></div>
+      <div class="form-group"><label>Full Name:</label><input type="text" id="registerName" required></div>
+      <div class="form-group"><label>Email:</label><input type="email" id="registerEmail" required></div>
+      <div class="form-group"><label>Password:</label><input type="password" id="registerPassword" required></div>
+      <button type="submit">📩 Register</button>
+      <div id="registerError" style="color:red; min-height:20px;"></div>
+    </form>
+    <p>Already have an account? <a href="#" onclick="showPage('loginPage')">Login</a></p>
+  </div>
+</div>
+
+<!-- LANDING PAGE -->
+<div id="landingPage" class="landing-background hidden">
+  <div class="container">
+    <h1>Welcome to Inventory Management</h1>
+    <p>You are now logged in.</p>
+    <button onclick="showDashboard()">Go to Dashboard</button>
+    <button onclick="logout()">Logout</button>
+  </div>
+  <div class="floating-icons">
+    <i class="fas fa-box" style="left:10%; animation-delay: 0s;"></i>
+    <i class="fas fa-cube" style="left:30%; animation-delay: 4s;"></i>
+    <i class="fas fa-truck" style="left:50%; animation-delay: 8s;"></i>
+    <i class="fas fa-barcode" style="left:70%; animation-delay: 2s;"></i>
+    <i class="fas fa-warehouse" style="left:90%; animation-delay: 6s;"></i>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboardPage" class="dashboard-background hidden">
+
+  <div class="background-icons">
+    <i class="fas fa-box" style="left:10%; animation-delay: 0s;"></i>
+    <i class="fas fa-cube" style="left:30%; animation-delay: 5s;"></i>
+    <i class="fas fa-truck" style="left:50%; animation-delay: 10s;"></i>
+    <i class="fas fa-barcode" style="left:70%; animation-delay: 2s;"></i>
+    <i class="fas fa-warehouse" style="left:90%; animation-delay: 7s;"></i>
+  </div>
+
+  <div class="theme-label">Mode</div>
+  <label class="theme-switch">
+    <input type="checkbox" id="themeToggle">
+    <span class="slider"></span>
+  </label>
+
+  <div class="container">
+    <h1 style="text-align:center;">📦 Inventory Dashboard</h1>
+    <form id="inventoryForm" class="form-horizontal">
+      <div class="form-group"><label>Category:</label>
+        <select id="productCategory" required>
+          <option value="" disabled selected>Select category</option>
+          <option>Electronics</option><option>Food products</option>
+          <option>Grocery</option><option>Home appliances</option>
+          <option>Hardware</option><option>Clothing</option>
+          <option>Furniture</option><option>Medical</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Product Name:</label><input type="text" id="productName" required></div>
+      <div class="form-group"><label>Product ID:</label><input type="text" id="productId" required></div>
+      <div class="form-group"><label>Stocks Left:</label><input type="number" id="stocksLeft" required></div>
+      <div class="form-group"><label>Stocks Sold:</label><input type="number" id="stocksSold" required></div>
+      <div class="form-group"><label>Orders:</label><input type="number" id="orders" required></div>
+      <div class="form-group"><label>Expiry Date:</label><input type="date" id="expiryDate"></div>
+      <div class="form-group"><label>Price per unit:</label><input type="number" step="0.01" id="pricePerUnit" required></div>
+      <button type="submit"><i class="fas fa-plus-circle"></i> Add Product</button>
+    </form>
+
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="🔍 Search product...">
+      <button onclick="generateBillPDF()"><i class="fas fa-file-invoice-dollar"></i> Bill PDF</button>
+      <button onclick="downloadInventoryPDF()"><i class="fas fa-download"></i> Table PDF</button>
+      <button onclick="goToLanding()">⬅ Back</button>
+      <button onclick="logout()">🔒 Logout</button>
+    </div>
+
+    <div class="table-wrapper">
+      <table id="inventoryTable">
+        <thead>
+          <tr>
+            <th>Category</th><th>Name</th><th>ID</th><th>In Stock</th><th>Sold</th>
+            <th>Total Stock</th><th>Orders</th><th>Expiry</th><th>Price</th>
+            <th>Total</th><th>Sold Price</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  function showPage(pageId) {
+    ['loginPage', 'landingPage', 'dashboardPage', 'registerPage'].forEach(id => {
+      document.getElementById(id).classList.add("hidden");
+    });
+    document.getElementById(pageId).classList.remove("hidden");
+  }
+
+  // Generic Toast (bottom center, auto-hide 2.5s)
+  let genericToastTimer = null;
+  function showGenericToast(msg) {
+    const toast = document.getElementById("genericToast");
+    toast.textContent = msg;
+    toast.style.display = "block";
+    toast.style.opacity = 1;
+    if(genericToastTimer) clearTimeout(genericToastTimer);
+    genericToastTimer = setTimeout(() => {
+      toast.style.opacity = 0;
+      setTimeout(() => { toast.style.display = "none"; }, 400);
+    }, 2500);
+  }
+
+  // Expiry Toast (top center, dismissible, 15s duration)
+  let expiryToastTimer = null;
+  function showExpiryToast(msg) {
+    const toast = document.getElementById("expiryToast");
+    const toastText = document.getElementById("expiryToastText");
+    toastText.textContent = msg;
+    toast.style.display = "block";
+    toast.style.opacity = 1;
+    if(expiryToastTimer) clearTimeout(expiryToastTimer);
+    expiryToastTimer = setTimeout(hideExpiryToast, 15000);
+  }
+  function hideExpiryToast() {
+    const toast = document.getElementById("expiryToast");
+    toast.style.opacity = 0;
+    setTimeout(() => {
+      toast.style.display = "none";
+    }, 400);
+    if(expiryToastTimer) clearTimeout(expiryToastTimer);
+  }
+
+  function logout() { showPage('loginPage'); }
+  function showDashboard() { showPage("dashboardPage"); setTimeout(checkExpiryNotifications, 400); }
+  function goToLanding() { showPage("landingPage"); }
+
+  const USERNAME = "admin";
+  const PASSWORD = "1234";
+
+  document.getElementById("loginForm").onsubmit = function (e) {
+    e.preventDefault();
+    const user = document.getElementById("loginUsername").value.trim();
+    const pass = document.getElementById("loginPassword").value;
+    const regUser = JSON.parse(localStorage.getItem("registeredUser") || "{}");
+    const isValid = ((user === regUser.email || user === regUser.username) && pass === regUser.password) || (user === USERNAME && pass === PASSWORD);
+    if (isValid) {
+      document.getElementById("loginError").textContent = "";
+      showGenericToast("✅ Login successful");
+      this.reset();
+      showPage("landingPage");
+    } else {
+      document.getElementById("loginError").textContent = "❌ Invalid credentials.";
+    }
+  };
+
+  document.getElementById("registerForm").onsubmit = function (e) {
+    e.preventDefault();
+    const u = document.getElementById("registerUsername").value.trim();
+    const n = document.getElementById("registerName").value.trim();
+    const eMail = document.getElementById("registerEmail").value.trim();
+    const p = document.getElementById("registerPassword").value;
+    if (u && n && eMail && p) {
+      localStorage.setItem("registeredUser", JSON.stringify({ username: u, name: n, email: eMail, password: p }));
+      showGenericToast("✅ Registered successfully");
+      this.reset();
+      document.getElementById("registerError").textContent = "";
+      showPage("loginPage");
+    } else {
+      document.getElementById("registerError").textContent = "❌ All fields are required.";
+    }
+  };
+
+  const form = document.getElementById("inventoryForm");
+  const tableBody = document.querySelector("#inventoryTable tbody");
+
+  form.onsubmit = function (e) {
+    e.preventDefault();
+    const id = document.getElementById("productId").value.trim();
+    if ([...tableBody.rows].some(row => row.cells[2].innerText === id)) {
+      alert("❌ Duplicate Product ID");
+      return;
+    }
+
+    const category = document.getElementById("productCategory").value;
+    const name = document.getElementById("productName").value.trim();
+    const left = +document.getElementById("stocksLeft").value;
+    const sold = +document.getElementById("stocksSold").value;
+    const orders = +document.getElementById("orders").value;
+    const expiry = document.getElementById("expiryDate").value || 'N/A';
+    const price = +document.getElementById("pricePerUnit").value;
+
+    const totalStock = left + sold;
+    const totalAmount = (totalStock * price).toFixed(2);
+    const soldAmount = (sold * price).toFixed(2);
+
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td>${category}</td><td>${name}</td><td>${id}</td><td>${left}</td>
+      <td>${sold}</td><td>${totalStock}</td><td>${orders}</td><td>${expiry}</td>
+      <td>${price.toFixed(2)}</td><td>${totalAmount}</td><td>${soldAmount}</td>
+      <td class="actions">
+        <i class="fas fa-edit" onclick="editRow(this)"></i>
+        <i class="fas fa-trash" onclick="deleteRow(this)"></i>
+      </td>`;
+    tableBody.appendChild(row);
+    this.reset();
+    showGenericToast("✅ Product added");
+    checkExpiryNotifications();
+  };
+
+  function editRow(icon) {
+    const row = icon.closest("tr");
+    document.getElementById("productCategory").value = row.cells[0].innerText;
+    document.getElementById("productName").value = row.cells[1].innerText;
+    document.getElementById("productId").value = row.cells[2].innerText;
+    document.getElementById("stocksLeft").value = row.cells[3].innerText;
+    document.getElementById("stocksSold").value = row.cells[4].innerText;
+    document.getElementById("orders").value = row.cells[6].innerText;
+    const expiry = row.cells[7].innerText;
+    document.getElementById("expiryDate").value = expiry !== 'N/A' ? expiry : '';
+    document.getElementById("pricePerUnit").value = row.cells[8].innerText;
+    row.remove();
+  }
+
+  function deleteRow(icon) {
+    icon.closest("tr").remove();
+    showGenericToast("🗑️ Deleted");
+    checkExpiryNotifications();
+  }
+
+  function generateBillPDF() {
+    html2canvas(document.getElementById("inventoryTable")).then(canvas => {
+      const img = canvas.toDataURL("image/png");
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      const props = doc.getImageProperties(img);
+      const pdfWidth = doc.internal.pageSize.getWidth() - 20;
+      const pdfHeight = (props.height * pdfWidth) / props.width;
+      doc.addImage(img, 'PNG', 10, 20, pdfWidth, pdfHeight);
+      doc.save("Inventory_Bill.pdf");
+    });
+  }
+
+  function downloadInventoryPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    const headers = [...document.querySelectorAll('#inventoryTable thead th')].slice(0, -1).map(th => th.innerText);
+    const rows = [...tableBody.rows].map(row => [...row.cells].slice(0, -1).map(cell => cell.innerText));
+    doc.text("Inventory Table", 105, 15, { align: "center" });
+    doc.autoTable({ head: [headers], body: rows, startY: 25 });
+    doc.save("Inventory_Table.pdf");
+  }
+
+  document.getElementById("searchInput").addEventListener("keyup", function () {
+    const val = this.value.toLowerCase();
+    [...tableBody.rows].forEach(row => {
+      row.style.display = row.innerText.toLowerCase().includes(val) ? "" : "none";
+    });
+    checkExpiryNotifications();
+  });
+
+  document.getElementById("themeToggle").addEventListener("change", function () {
+    document.body.classList.toggle("dark", this.checked);
+    checkExpiryNotifications();
+  });
+
+  // -------- Expiry & unsold notification logic ----------
+  function checkExpiryNotifications() {
+    const now = new Date();
+    let notifiedItems = [];
+
+    [...tableBody.rows].forEach(row => {
+      const expiry = row.cells[7].innerText;
+      const left = Number(row.cells[3].innerText);
+      const sold = Number(row.cells[4].innerText);
+
+      row.classList.remove("expired-row", "expire-soon-row", "unsold-warning-row");
+
+      // Expiry checks
+      if (expiry !== 'N/A') {
+        const expiryDate = new Date(expiry);
+        const diffDays = Math.ceil((expiryDate - now) / (1000 * 60 * 60 * 24));
+        if (diffDays < 0) {
+          row.classList.add("expired-row");
+          notifiedItems.push(`${row.cells[1].innerText} (ID: ${row.cells[2].innerText}) is expired!`);
+        } else if (diffDays <= 15) {
+          row.classList.add("expire-soon-row");
+          notifiedItems.push(`${row.cells[1].innerText} (ID: ${row.cells[2].innerText}) will expire in ${diffDays} days`);
+        }
+      }
+      if (left > 0 && sold === 0) {
+        row.classList.add("unsold-warning-row");
+        notifiedItems.push(`${row.cells[1].innerText} (ID: ${row.cells[2].innerText}) has not sold for a long time`);
+      }
+    });
+
+    if (notifiedItems.length > 0) {
+      // Show expiry alert popup at top with close button and long duration
+      showExpiryToast("⚠️ Product Alerts:\n" + notifiedItems.join('\n'));
+    } else {
+      hideExpiryToast();
+    }
+  }
+  // ----------------------------------------------------------
+
+  // Initial page load
+  showPage("loginPage");
+</script>
+</body>
+</html>
